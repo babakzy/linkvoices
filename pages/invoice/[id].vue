@@ -27,13 +27,11 @@
                         </div>
                         <div class="basis-full md:basis-1/3 p-2">
                             <label class="label-text block text-black-400 font-light">Issued Date:</label>
-                            <b>{{ convertToSimpleDate(issueDate) }}</b>
+                            <b>{{ invoiceDate(invoiceInfo.issue_date) || "-" }}</b>
                         </div>
                         <div class="basis-full md:basis-1/3 p-2 text-right font-light">
                             <label class="label-text text-black-400">Invoice #:</label>
                             <b>{{ invoiceNumber }}</b>
-                            <!-- <label class="label-text block text-black-400">Due Date:</label>
-                            <b>{{convertToSimpleDate(dueDate) }}</b>     -->
                         </div>
 
                     </div>
@@ -188,15 +186,12 @@
 <script setup lang="js">
 import VueDatePicker from '@vuepic/vue-datepicker';
 import '@vuepic/vue-datepicker/dist/main.css'
-import convertToSimpleDate from '~/utils';
+import { invoiceDate, writeInvoicePdf } from '~/utils/invoicePdf';
 const route = useRoute();
 const supabase = useSupabaseClient()
 const invoiceNumber = ref("001")
-const issueDate = ref(new Date())
-const dueDate = ref(new Date())
 const senderEmail = ref("")
 const recieverEmail = ref("")
-let invoiceItems = []
 const invoiceInfo = ref(null)
 const invoicePaper = ref(null)
 const invoiceTotal = ref(0)
@@ -204,83 +199,13 @@ const invoiceWalletAddress = ref("")
 const showPaymentInfo = ref(false)
 const transactionID = ref("")
 const downloadInvoicePDF = async () => {
+    const invoice = invoiceInfo.value;
+    if (!invoice) return;
     const { jsPDF } = await import('jspdf');
     const doc = new jsPDF();
-
-    // Set global styles
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(24);
-    doc.text("Invoice", 105, 20, { align: "center" });
-
-    // Invoice details section
-    doc.setFontSize(12);
-    doc.setFont("helvetica", "normal");
-    doc.text(`Invoice Number: ${invoiceNumber.value}`, 10, 40);
-    doc.text(`Issue Date: ${convertToSimpleDate(issueDate.value)}`, 10, 50);
-    doc.text(`Due Date: ${convertToSimpleDate(dueDate.value)}`, 10, 60);
-
-    // Sender and receiver section
-    doc.setFontSize(12);
-    doc.setFont("helvetica", "bold");
-    doc.text("From:", 10, 75);
-    doc.setFont("helvetica", "normal");
-    doc.text(senderEmail.value, 25, 75);
-
-    doc.setFont("helvetica", "bold");
-    doc.text("To:", 10, 85);
-    doc.setFont("helvetica", "normal");
-    doc.text(recieverEmail.value, 25, 85);
-
-    // Wallet and total section
-    doc.setFont("helvetica", "bold");
-    doc.text("Wallet Address:", 10, 100);
-    doc.setFont("helvetica", "normal");
-    doc.text(invoiceWalletAddress.value, 50, 100);
-
-    doc.setFont("helvetica", "bold");
-    doc.text("Total Amount:", 10, 110);
-    doc.setFont("helvetica", "normal");
-    doc.text(`$${invoiceTotal.value.toFixed(2)}`, 50, 110);
-
-    // Add invoice items in table format
-    const startY = 130;
-    doc.setFont("helvetica", "bold");
-    doc.text("Invoice Items:", 10, startY - 10);
-
-    // Table headers
-    const headers = ["Quantity", "Name", "Quantity", "Price"];
-    let colX = [10, 50, 120, 150];
-    headers.forEach((header, i) => {
-        doc.text(header, colX[i], startY);
-    });
-
-    // Table data
-    doc.setFont("helvetica", "normal");
-    let rowY = startY + 10;
-    invoiceItems.forEach((item) => {
-        doc.text(item.quantity, colX[0], rowY);
-        doc.text(item.name, colX[1], rowY);
-        doc.text(item.rate, colX[2], rowY);
-        doc.text(`$${item.amount}`, colX[3], rowY);
-        rowY += 10;
-    });
-
-    // Draw a border for the table
-    doc.line(10, startY - 5, 200, startY - 5); // Header line
-    doc.line(10, startY - 5, 10, rowY); // Left border
-    doc.line(200, startY - 5, 200, rowY); // Right border
-    doc.line(10, rowY, 200, rowY); // Bottom border
-
-    // Footer or notes
-    doc.setFontSize(10);
-    doc.setTextColor(100);
-    doc.text("Thank you for your business!", 105, rowY + 20, { align: "center" });
-
-    // Save the PDF
-    doc.save(`invoice_${invoiceNumber.value}.pdf`);
+    writeInvoicePdf(doc, invoice);
+    doc.save(`invoice_${invoice.number}.pdf`);
 };
-
-// Add the button in the template
 
 
 definePageMeta({
@@ -313,7 +238,6 @@ async function getInvoiceById(id) {
         recieverEmail.value = data[0].to_email;
         invoiceTotal.value = data[0].total;
         invoiceWalletAddress.value = data[0].wallet_address;
-        invoiceItems = data[0].items
     }
 }
 
