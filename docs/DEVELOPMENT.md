@@ -22,6 +22,16 @@ Core tables:
 
 Row Level Security is enabled on all tables. `user_activity` allows users to **insert** their own rows; **select** is intended for the service role / dashboard SQL only (see policies in the migration file).
 
+## Dashboard invoices
+
+`components/InvoicesList.vue` loads the current user's invoices newest first
+by `created_at`. Search matches the client's name, email or invoice number
+without regard to case. Status and currency filters narrow those results
+locally. **Unpaid** maps to `not_paid` and **ETH** includes `ethtrc20`.
+**Clear filters** restores the loaded list without another request.
+
+Run `node --test tests/invoiceFilters.test.mjs` to check the filter combinations.
+
 ## Blog
 
 - Listing and post pages read from `blog_posts` via `composables/useBlog.js`.
