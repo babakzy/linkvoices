@@ -5,13 +5,21 @@
             <div class=" md:max-w-[1024px] mx-auto p-3">
                 <!-- <div class="m-2 text-right"><button @click="downloadInvoice" class="btn btn-primary "> Download
                     </button></div> -->
-                <div v-if="!invoiceInfo">
-                    <div class="text-center mt-[40vh]">
-                        <span class="loading loading-ring loading-lg text-white"></span>
-                        <p class="text-black-300">Loading Invoice</p>
-                    </div>
+                <div v-if="loadState === 'loading'" class="text-center mt-[40vh] text-white">
+                    <UiSpinner size="lg" label="Loading Invoice" />
+                    <p aria-hidden="true">Loading Invoice</p>
                 </div>
-                <div ref="invoicePaper" v-if="invoiceInfo" class="bg-white max-w-full rounded-lg  p-4  md:p-16 m-2 ">
+                <UiCard v-else-if="loadState === 'missing'" class="mx-auto mt-[20vh] max-w-md" role="status">
+                    <h1 class="text-3xl">Invoice not found</h1>
+                    <p class="mt-3">Check the link or ask the sender for a new one.</p>
+                    <UiButton class="mt-6" to="/">Back to home</UiButton>
+                </UiCard>
+                <UiCard v-else-if="loadState === 'error'" class="mx-auto mt-[20vh] max-w-md" role="alert">
+                    <h1 class="text-3xl">Could not load invoice</h1>
+                    <p class="mt-3">Check your connection and try again.</p>
+                    <UiButton class="mt-6" @click="getInvoiceById(route.params.id)">Try again</UiButton>
+                </UiCard>
+                <div ref="invoicePaper" v-else-if="invoiceInfo" class="bg-white max-w-full rounded-lg  p-4  md:p-16 m-2 ">
 
                     <div class="flex flex-wrap">
                         <div class="basis-full">
@@ -104,7 +112,7 @@
                                 <div v-else-if="invoiceInfo.currency == 'ethtrc20'" class="invoice-currency-item">
                                     <img src="/assets/images/ethereum-eth-logo.svg" class="inline-block w-7 h-7"
                                         alt="ETH">
-                                    Etherium (ETH) _ TRC20 Network
+                                    Ethereum (ETH)
 
                                 </div>
                                 <div v-else-if="invoiceInfo.currency == 'usdt'" class="invoice-currency-item">
@@ -153,7 +161,7 @@
                                 </div> <b
                                     class="text-md max-w-full break-words inline-block bg-green-50 border border-black-300 px-3 py-2 rounded-md font-normal text-black-900">{{
                                         invoiceWalletAddress }} <button @click="copyToClipboard(invoiceWalletAddress)"
-                                        class="btn btn-neutral blcok w-full md:inline-block md:w-auto text-md h-auto md:ml-2 mt-3 md:mt-0 min-h-4 py-2">Copy</button></b>
+                                        class="btn btn-neutral block w-full md:inline-block md:w-auto text-md h-auto md:ml-2 mt-3 md:mt-0 min-h-4 py-2">Copy</button></b>
                             </div>
                             <div class=" basis-full md:basis-1/4">
                             </div>
@@ -161,14 +169,14 @@
                         <div class="flex flex-wrap items-end mt-14">
                             <p class="mr-2 text-xl font-bold   text-black-800 mb-1"> <span
                                     class="h-7 w-7 text-center inline-block bg-black-800 text-spring-wood-100 text-white rounded-full">2</span>
-                                Enter payments Transcation ID </p>
+                                Enter payment Transaction ID </p>
                             <div class=" basis-full  max-w-full md:basis-3/4">
                                 <div class="label mt-4">
-                                    <span class="label-text">Transcation_id/TxId (Optional)</span>
+                                    <span class="label-text">Transaction ID / TxHash (Optional)</span>
                                 </div>
                                 <label class="input input-bordered flex items-center gap-2">
                                     <input v-model="transactionID" type="text" class="grow"
-                                        placeholder="Enter transcation ID code here" />
+                                        placeholder="Enter transaction ID here" />
                                 </label>
                             </div>
                         </div>
@@ -193,6 +201,7 @@ const invoiceNumber = ref("001")
 const senderEmail = ref("")
 const recieverEmail = ref("")
 const invoiceInfo = ref(null)
+const loadState = ref('loading')
 const invoicePaper = ref(null)
 const invoiceTotal = ref(0)
 const invoiceWalletAddress = ref("")
@@ -223,21 +232,35 @@ onMounted(async () => {
 
 
 async function getInvoiceById(id) {
-    let { data, error } = await supabase
-        .from('invoices')
-        .select("*")
-        .eq('invoice_uuid', id)
-    if (error) {
-        console.error('Error fetching invoice:', error)
+    if (typeof id !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) {
+        loadState.value = 'missing'
         return
     }
-    if (data && data.length) {
-        invoiceInfo.value = data[0]
-        invoiceNumber.value = data[0].number;
-        senderEmail.value = data[0].from_email;
-        recieverEmail.value = data[0].to_email;
-        invoiceTotal.value = data[0].total;
-        invoiceWalletAddress.value = data[0].wallet_address;
+
+    loadState.value = 'loading'
+    try {
+        const { data, error } = await supabase
+            .from('invoices')
+            .select("*")
+            .eq('invoice_uuid', id)
+        if (error) {
+            loadState.value = 'error'
+            return
+        }
+        const invoice = data?.[0]
+        if (!invoice) {
+            loadState.value = 'missing'
+            return
+        }
+        invoiceInfo.value = invoice
+        invoiceNumber.value = invoice.number
+        senderEmail.value = invoice.from_email
+        recieverEmail.value = invoice.to_email
+        invoiceTotal.value = invoice.total
+        invoiceWalletAddress.value = invoice.wallet_address
+        loadState.value = 'ready'
+    } catch {
+        loadState.value = 'error'
     }
 }
 
