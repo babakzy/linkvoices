@@ -32,6 +32,12 @@ locally. **Unpaid** maps to `not_paid` and **ETH** includes `ethtrc20`.
 
 Run `node --test tests/invoiceFilters.test.mjs` to check the filter combinations.
 
+## Public invoice links
+
+`/invoice/<id>` checks the UUID format before querying Supabase. A malformed
+ID or an empty result shows **Invoice not found** with a link to the home
+page. If the request fails, **Try again** repeats the lookup for the same ID.
+
 ## Blog
 
 - Listing and post pages read from `blog_posts` via `composables/useBlog.js`.
